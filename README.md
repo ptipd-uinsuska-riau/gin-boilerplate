@@ -171,6 +171,8 @@ Authorization: Bearer <your-jwt-token>
 
 ### Authentication Endpoints
 
+> Hanya ada bila SSO mati (lihat [Login SSO SDM](#-login-sso-sdm)).
+
 - `POST /api/v1/auth/register` - Register a new user
 - `POST /api/v1/auth/login` - Login user
 - `GET /api/v1/auth/profile` - Get user profile (requires auth)
@@ -181,7 +183,7 @@ Authorization: Bearer <your-jwt-token>
 
 Login memakai akun SDM UIN Suska Riau lewat [`go-ssot-auth`](https://github.com/ptipd-uinsuska-riau/go-ssot-auth). Bawaannya **mati**: rute SSO baru terdaftar bila `ssot.enabled` bernilai true.
 
-> **Aplikasi yang memakai SSO harus membuang login lokal boilerplate** (`modules/auth`, `modules/user`, rute `/api/v1/auth` dan `/api/v1/users`). Keduanya terpisah dari SSO: `/auth/register` terbuka untuk siapa saja, dan akun hasilnya bisa membaca, mengubah, serta menghapus user lain.
+> **Saat `ssot.enabled` bernilai true, login lokal boilerplate mati**: seluruh rute `/api/v1/auth` (termasuk `/auth/register`) dan `/api/v1/users` tidak didaftarkan (404). Kodenya (`modules/auth`, `modules/user`) boleh dibuang dari aplikasi ber-SSO.
 
 ### 1. Daftarkan aplikasi di SDM
 
@@ -210,7 +212,7 @@ Dikerjakan oleh pemegang hak kelola di portal SDM (`https://sdm.uin-suska.ac.id`
 
 Konfigurasi yang kurang atau salah membuat aplikasi **gagal boot**. Awalan `GIN_BOILERPLATE` diganti di `infrastructure/config/config.go` saat proyek dinamai ulang.
 
-- `remote`: tiap token ditanyakan ke SDM (hasil di-cache 60 detik), jadi token yang dicabut ikut ditolak. `secretKey` boleh kosong, sehingga kunci bersama SDM tidak perlu disebar.
+- `remote`: tiap token ditanyakan ke SDM (hasil di-cache 60 detik), jadi token yang dicabut ikut ditolak. `secretKey` **biarkan kosong**: tanda tangan token diperiksa SDM lewat validate-token, sehingga kunci bersama SDM tidak perlu disebar. Jangan mengisinya dengan nilai acak atau pengganti: bila terisi, aplikasi ikut memeriksa tanda tangan HS256 dengan nilai itu, dan kunci yang bukan kunci SDM menolak semua token HS256 (`AUTH_TOKEN_INVALID_SIGNATURE`).
 - `local`: tanda tangan diperiksa di aplikasi. Token yang dicabut tetap diterima di rute tanpa cek izin sampai kedaluwarsa.
 - Cek izin selalu memanggil SDM dan di-cache 60 detik.
 
@@ -243,6 +245,8 @@ https://be-sdm.uin-suska.ac.id/authKJNPFj4389h3gniujs/login?callback=http://127.
 Untuk lokal, host **harus** `127.0.0.1`; SDM produksi menolak `localhost`, dan FE juga harus dibuka lewat `http://127.0.0.1:3000`. Tanpa `app_id`, atau bila `app_id` salah ketik / belum terdaftar, token terbit dengan `aud` = `SDM-APP` dan BE menolaknya (`AUTH_TOKEN_AUDIENCE`).
 
 `app_id` wajib berpasangan dengan `device_id`: UUID acak yang dibuat sekali lalu disimpan (mis. `crypto.randomUUID()` di `localStorage`). Tanpanya SDM memakai sidik NIP + peramban, sehingga login di FE lokal mencabut sesi web produksi Anda untuk aplikasi yang sama, dan sebaliknya.
+
+**Git Bash di Windows** mengubah env yang diawali `/` menjadi jalur berkas: `NUXT_PUBLIC_SSO_LOGIN_PATH=/authKJNPFj4389h3gniujs/login` sampai ke FE sebagai `C:/Program Files/Git/authKJNPFj4389h3gniujs/login`. Setel `MSYS_NO_PATHCONV=1`, pakai PowerShell, atau tulis nilainya di berkas `.env`.
 
 SDM lalu memanggil `/auth/callback?token=…&refresh_token=…&user=…`. Halaman itu harus segera membuang query dari riwayat:
 
@@ -277,6 +281,8 @@ req.Header.Set("Authorization", ssotest.Token("id-berizin"))
 ```
 
 ## 👥 User Management
+
+> Rute di bagian ini dan `/api/v1/auth` hanya ada bila SSO mati.
 
 ### User Endpoints
 
