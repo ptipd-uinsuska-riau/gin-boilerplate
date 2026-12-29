@@ -10,6 +10,7 @@ import (
 	"gin-boilerplate/infrastructure/errors"
 	"gin-boilerplate/infrastructure/httplib"
 	"gin-boilerplate/infrastructure/middleware"
+	"gin-boilerplate/modules/ssodemo"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -140,6 +141,11 @@ func (hr *HandlerRouter) RouterWithMiddleware() *gin.Engine {
 	// User management routes
 	userGroup := v1.Group("/users")
 	hr.Setup.UserHttp.GroupUser(userGroup)
+
+	// Contoh rute terlindung SSO SDM; tidak didaftarkan bila SSO mati
+	if hr.Setup.SSO != nil {
+		ssodemo.Register(v1.Group("/sso"), hr.Setup.SSO)
+	}
 
 	// File upload routes (example with file size limiting)
 	uploadGroup := v1.Group("/upload")
