@@ -87,6 +87,10 @@ func MakeHandler() HandlerSetup {
 		logrus.Fatalf("Failed to initialize SSO: %v", err)
 	}
 
+	if ssoGuard != nil {
+		logrus.Warn("SSO aktif, tetapi login lokal bawaan (/api/v1/auth, /api/v1/users) masih terdaftar dan /auth/register terbuka. Buang di aplikasi ber-SSO.")
+	}
+
 	// Initialize repositories
 	healthRepository := health.NewRepository(db.DbConn)
 	authRepository := auth.NewRepository(db.DbConn)

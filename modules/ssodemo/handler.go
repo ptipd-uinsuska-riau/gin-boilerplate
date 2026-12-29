@@ -12,8 +12,9 @@ import (
 	ssotauth "github.com/ptipd-uinsuska-riau/go-ssot-auth"
 )
 
-// PermissionView adalah contoh kode izin; daftarkan di SDM atau ganti dengan milik aplikasi.
-const PermissionView = "contoh.lihat"
+// PermissionView adalah contoh kode izin. Kode izin SDM berlaku global lintas
+// aplikasi, jadi selalu beri awalan nama aplikasi.
+const PermissionView = "contohapp.data-lihat"
 
 // Register mendaftarkan contoh rute:
 //   - GET /me     : cukup login.
