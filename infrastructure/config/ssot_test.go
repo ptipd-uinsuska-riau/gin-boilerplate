@@ -58,8 +58,15 @@ func TestSSOTAudiences(t *testing.T) {
 	assert.Equal(t, []string{"A-APP", "B-APP"}, c.Audiences())
 }
 
-// initialise menjalankan Initialize dan melaporkan apakah boot dihentikan (Fatal).
-func initialise(t *testing.T, env string) (fatal bool) {
+// initialise menjalankan boot dengan kunci JWT yang sah, supaya hanya SSO yang dinilai.
+func initialise(t *testing.T, env string) bool {
+	t.Helper()
+	t.Setenv("GIN_BOILERPLATE_SECRETKEY", strongKey)
+	return boot(t, env)
+}
+
+// boot menjalankan Initialize dan melaporkan apakah ia dihentikan (Fatal).
+func boot(t *testing.T, env string) (fatal bool) {
 	t.Helper()
 	logger := log.StandardLogger()
 	oldExit, oldEnv, oldConf := logger.ExitFunc, Env, Conf

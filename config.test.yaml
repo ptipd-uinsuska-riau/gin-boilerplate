@@ -27,7 +27,7 @@ rate: 1000
 interval: "1s"
 
 # JWT configuration
-secretKey: "test-secret-key"
+secretKey: "test-secret-key-only-for-automated-tests"
 accessTokenExpiry: 1
 accessTokenExpiryUnit: "hour"
 

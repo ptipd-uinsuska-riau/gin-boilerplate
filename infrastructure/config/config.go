@@ -144,9 +144,10 @@ func initialiseFileAndEnv(v *viper.Viper, env string) error {
 	for _, path := range searchPath {
 		v.AddConfigPath(path)
 	}
-	v.SetEnvPrefix("GIN_BOILERPLATE")
+	v.SetEnvPrefix(envPrefix)
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
+	bindSecretKey(v)
 
 	return v.ReadInConfig()
 }
@@ -175,6 +176,9 @@ func Initialize() {
 		log.Fatalf("Error unmarshalling configuration: %s", err.Error())
 	}
 
+	if err := validateSecretKey(Conf.SecretKey, Env, Conf.Env); err != nil {
+		log.Fatalf("Konfigurasi JWT tidak sah: %s", err.Error())
+	}
 	if err := Conf.SSOT.Validate(Env, Conf.Env); err != nil {
 		log.Fatalf("Konfigurasi SSO tidak sah: %s", err.Error())
 	}
