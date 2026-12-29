@@ -168,7 +168,7 @@ make clean          # Clean build artifacts
 
 ```bash
 export GIN_BOILERPLATE_POSTGRES_PASSWORD="your-secure-password"
-export GIN_BOILERPLATE_SECRET_KEY="your-jwt-secret-key"
+export GIN_BOILERPLATE_SECRETKEY="$(openssl rand -base64 48)"
 export GIN_BOILERPLATE_REDIS_PASSWORD="redis-password"
 ```
 

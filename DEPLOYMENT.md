@@ -84,7 +84,8 @@ services:
     environment:
       - GIN_BOILERPLATE_POSTGRES_HOST=postgres
       - GIN_BOILERPLATE_POSTGRES_PASSWORD=secure_password
-      - GIN_BOILERPLATE_SECRET_KEY=your-super-secret-jwt-key
+      # isi di .env atau shell: openssl rand -base64 48
+      - GIN_BOILERPLATE_SECRETKEY=${GIN_BOILERPLATE_SECRETKEY}
       - GIN_BOILERPLATE_REDIS_HOST=redis
     depends_on:
       - postgres
@@ -170,7 +171,7 @@ ExecStart=/home/ubuntu/gin-boilerplate/gin-boilerplate -env=prod
 Restart=always
 RestartSec=5
 Environment=GIN_BOILERPLATE_POSTGRES_PASSWORD=your_password
-Environment=GIN_BOILERPLATE_SECRET_KEY=your_secret_key
+Environment=GIN_BOILERPLATE_SECRETKEY=$(openssl rand -base64 48)
 
 [Install]
 WantedBy=multi-user.target
@@ -194,7 +195,8 @@ runtime: go123
 
 env_variables:
   GIN_BOILERPLATE_POSTGRES_HOST: /cloudsql/PROJECT_ID:REGION:INSTANCE_ID
-  GIN_BOILERPLATE_SECRET_KEY: your-secret-key
+  GIN_BOILERPLATE_ENV: prod
+  GIN_BOILERPLATE_SECRETKEY: $(openssl rand -base64 48)
 
 automatic_scaling:
   min_instances: 1
@@ -218,7 +220,7 @@ heroku create your-app-name
 heroku addons:create heroku-postgresql:hobby-dev
 
 # 4. Set environment variables
-heroku config:set GIN_BOILERPLATE_SECRET_KEY=your-secret-key
+heroku config:set GIN_BOILERPLATE_SECRETKEY="$(openssl rand -base64 48)"
 heroku config:set GIN_BOILERPLATE_PORT=$PORT
 
 # 5. Deploy
@@ -350,7 +352,7 @@ fi
 ```bash
 # Never commit these to version control
 export GIN_BOILERPLATE_POSTGRES_PASSWORD="secure_database_password"
-export GIN_BOILERPLATE_SECRET_KEY="super-secret-jwt-key-at-least-32-chars"
+export GIN_BOILERPLATE_SECRETKEY="$(openssl rand -base64 48)"  # minimal 32 karakter, simpan nilainya
 export GIN_BOILERPLATE_REDIS_PASSWORD="redis_password"
 ```
 

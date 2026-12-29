@@ -163,6 +163,8 @@ go run main.go -env=dev
 
 ## 🔐 Authentication
 
+**Kunci JWT.** Isi lewat `GIN_BOILERPLATE_SECRETKEY` (mis. `openssl rand -base64 48`) atau `secretKey` di config. Di luar env local, boot gagal bila kuncinya masih nilai bawaan/contoh atau kurang dari 32 karakter, termasuk saat SSO aktif. Env local berarti flag `-env=local` (bawaan) dan kunci `env` kosong atau `local`; jalankan server dengan `-env=prod`. Ejaan lama `GIN_BOILERPLATE_SECRET_KEY` masih diterima dengan peringatan.
+
 The API uses JWT (JSON Web Tokens) for authentication. Include the token in the Authorization header:
 
 ```
@@ -382,8 +384,8 @@ redis:
 rate: 100
 interval: "1m"
 
-# JWT configuration
-secretKey: "your-secret-key"
+# JWT configuration (env: GIN_BOILERPLATE_SECRETKEY)
+secretKey: ""  # di luar env local wajib acak, minimal 32 karakter
 accessTokenExpiry: 24
 accessTokenExpiryUnit: "hour"
 

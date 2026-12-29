@@ -260,7 +260,7 @@ make build-prod
 2. **Set environment variables**:
 ```bash
 export GIN_BOILERPLATE_POSTGRES_PASSWORD="secure_password"
-export GIN_BOILERPLATE_SECRET_KEY="your-super-secret-jwt-key"
+export GIN_BOILERPLATE_SECRETKEY="$(openssl rand -base64 48)"
 export GIN_BOILERPLATE_REDIS_PASSWORD="redis_password"
 ```
 
@@ -354,7 +354,7 @@ make dev            # Run with live reload (requires air)
 
 ```bash
 # Run dengan debug logging
-GIN_BOILERPLATE_LOG_LEVEL=DEBUG go run main.go
+GIN_BOILERPLATE_LOGLEVEL=DEBUG go run main.go
 
 # Check logs
 tail -f gin-boilerplate.log
