@@ -41,6 +41,7 @@ rate: 100
 interval: "1m"
 
 # JWT configuration
+# Di luar env local wajib diganti (acak, minimal 32 karakter) atau boot gagal.
 secretKey: "your-secret-key-change-this-in-production"
 accessTokenExpiry: 24
 accessTokenExpiryUnit: "hour"

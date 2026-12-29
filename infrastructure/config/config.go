@@ -42,6 +42,10 @@ var (
 		"rate":                  100,
 		"interval":              "1m",
 		"redis.enableRedis":     false,
+		"redis.host":            "localhost",
+		"redis.port":            6379,
+		"redis.password":        "",
+		"redis.db":              0,
 		// SSO SDM mati sampai dinyalakan. Semua kunci WAJIB punya bawaan di sini:
 		// viper hanya membaca env untuk kunci yang dikenalnya.
 		"ssot.enabled":          false,
@@ -144,9 +148,10 @@ func initialiseFileAndEnv(v *viper.Viper, env string) error {
 	for _, path := range searchPath {
 		v.AddConfigPath(path)
 	}
-	v.SetEnvPrefix("GIN_BOILERPLATE")
+	v.SetEnvPrefix(envPrefix)
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
+	bindSecretKey(v)
 
 	return v.ReadInConfig()
 }
@@ -175,6 +180,11 @@ func Initialize() {
 		log.Fatalf("Error unmarshalling configuration: %s", err.Error())
 	}
 
+	if err := validateSecretKey(Conf.SecretKey, Env, Conf.Env); err != nil {
+		log.Fatalf("Konfigurasi JWT tidak sah: %s", err.Error())
+	} else if weak := weakSecretKey(Conf.SecretKey); weak != nil {
+		log.Warnf("%s. Diizinkan hanya karena env local; server wajib dijalankan dengan -env=prod", weak)
+	}
 	if err := Conf.SSOT.Validate(Env, Conf.Env); err != nil {
 		log.Fatalf("Konfigurasi SSO tidak sah: %s", err.Error())
 	}
