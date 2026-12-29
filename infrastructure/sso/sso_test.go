@@ -34,7 +34,7 @@ func sdmTiruan(t *testing.T, revoked bool) *httptest.Server {
 				Permission string `json:"permission"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&req)
-			ok := req.AppID == "CONTOH-APP" && req.Permission == "contoh.lihat"
+			ok := req.AppID == "CONTOH-APP" && req.Permission == "contohapp.data-lihat"
 			_ = json.NewEncoder(w).Encode(map[string]any{"status": 1, "data": map[string]any{"has_permission": ok}})
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -95,27 +95,27 @@ func TestNewMenolakConfigTidakSah(t *testing.T) {
 
 func TestGuardSSOT(t *testing.T) {
 	g := realGuard(t, config.VerifyRemote, "rahasia-uji", false)
-	w := call(g, "contoh.lihat", token(t, "CONTOH-APP"))
+	w := call(g, "contohapp.data-lihat", token(t, "CONTOH-APP"))
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, idSDM, w.Body.String())
 
-	assert.Equal(t, http.StatusUnauthorized, call(g, "contoh.lihat", "").Code)
-	assert.Equal(t, http.StatusForbidden, call(g, "contoh.hapus", token(t, "CONTOH-APP")).Code)
-	assert.Equal(t, http.StatusUnauthorized, call(g, "contoh.lihat", token(t, "SDM-APP")).Code, "audiens aplikasi lain")
-	assert.Equal(t, http.StatusUnauthorized, call(g, "contoh.lihat", "Bearer palsu:"+idSDM).Code, "token palsu di guard asli")
+	assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", "").Code)
+	assert.Equal(t, http.StatusForbidden, call(g, "contohapp.data-hapus", token(t, "CONTOH-APP")).Code)
+	assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", token(t, "SDM-APP")).Code, "audiens aplikasi lain")
+	assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", "Bearer palsu:"+idSDM).Code, "token palsu di guard asli")
 }
 
 func TestGuardSSOTTokenDicabut(t *testing.T) {
 	g := realGuard(t, config.VerifyRemote, "rahasia-uji", true)
-	assert.Equal(t, http.StatusUnauthorized, call(g, "contoh.lihat", token(t, "CONTOH-APP")).Code)
+	assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", token(t, "CONTOH-APP")).Code)
 }
 
 func TestGuardSSOTLocalTanpaValidateToken(t *testing.T) {
 	// Mode local tidak memanggil validate-token, jadi pencabutan tidak terlihat di sana.
 	g := realGuard(t, config.VerifyLocal, "rahasia-uji", true)
-	assert.Equal(t, http.StatusOK, call(g, "contoh.lihat", token(t, "CONTOH-APP")).Code)
+	assert.Equal(t, http.StatusOK, call(g, "contohapp.data-lihat", token(t, "CONTOH-APP")).Code)
 	salah := realGuard(t, config.VerifyLocal, "kunci-lain", false)
-	assert.Equal(t, http.StatusUnauthorized, call(salah, "contoh.lihat", token(t, "CONTOH-APP")).Code)
+	assert.Equal(t, http.StatusUnauthorized, call(salah, "contohapp.data-lihat", token(t, "CONTOH-APP")).Code)
 }
 
 func TestGuardPalsu(t *testing.T) {

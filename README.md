@@ -265,7 +265,7 @@ Di `config.local.yaml`: `env: "local"`, `ssot.enabled: true`, dan `ssot.palsu: t
 curl -H "Authorization: Bearer palsu:01987e74-ada6-7891-a0dd-296ae3bd22d1" http://127.0.0.1:8080/api/v1/sso/contoh
 ```
 
-Boot gagal, sekalipun SSO mati, bila `ssot.palsu: true` sementara flag `-env` bukan `local` **atau** kunci `env` (config atau `GIN_BOILERPLATE_ENV`) bukan `local`. Mode ini juga hanya melayani permintaan langsung dari localhost: dari alamat lain atau lewat reverse proxy dijawab 403.
+Boot gagal, sekalipun SSO mati, bila `ssot.palsu: true` sementara flag `-env` bukan `local` **atau** kunci `env` (config atau `GIN_BOILERPLATE_ENV`) bukan `local`. Mode ini juga hanya melayani permintaan langsung dari localhost: dari alamat lain, atau lewat reverse proxy yang mengirim `X-Forwarded-For`/`X-Real-IP`, dijawab 403. Proxy di mesin yang sama tanpa header itu tidak terdeteksi.
 
 ### 6. Uji handler
 
