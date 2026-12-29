@@ -2,6 +2,7 @@ package sso
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"strings"
 
@@ -12,7 +13,8 @@ import (
 // FakeTokenPrefix: "Authorization: Bearer palsu:<uuid id_sdm>".
 const FakeTokenPrefix = "palsu:"
 
-// fakeGuard adalah penjaga pengembangan: tanpa SDM, semua izin diberikan.
+// fakeGuard adalah penjaga pengembangan: tanpa SDM, semua izin diberikan, dan hanya
+// untuk permintaan langsung dari mesin ini.
 type fakeGuard struct{}
 
 // newFake menolak env selain local (lapis kedua setelah SSOTConfig.Validate).
@@ -25,6 +27,10 @@ func newFake(env string) (Guard, error) {
 
 func (fakeGuard) AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if !direct(c.Request) {
+			Abort(c, http.StatusForbidden, "AUTH_FAKE_REMOTE", "Penjaga palsu hanya melayani permintaan langsung dari localhost.")
+			return
+		}
 		token, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 		raw, fake := strings.CutPrefix(token, FakeTokenPrefix)
 		id, err := uuid.Parse(raw)
@@ -35,6 +41,16 @@ func (fakeGuard) AuthMiddleware() gin.HandlerFunc {
 		SetIdentity(c, id.String(), token)
 		c.Next()
 	}
+}
+
+// direct: pemanggil ada di mesin ini dan tidak lewat reverse proxy.
+func direct(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback() && r.Header.Get("X-Forwarded-For") == "" && r.Header.Get("X-Real-IP") == ""
 }
 
 func (fakeGuard) RequirePermission(string) gin.HandlerFunc {

@@ -64,6 +64,7 @@ func call(g Guard, permission, header string) *httptest.ResponseRecorder {
 	if header != "" {
 		req.Header.Set("Authorization", header)
 	}
+	req.RemoteAddr = "127.0.0.1:50000"
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	return w
@@ -129,6 +130,29 @@ func TestGuardPalsu(t *testing.T) {
 	} {
 		assert.Equal(t, http.StatusUnauthorized, call(g, "apa.saja", h).Code, h)
 	}
+}
+
+func TestGuardPalsuHanyaLoopback(t *testing.T) {
+	g, err := newFake("local")
+	require.NoError(t, err)
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.GET("/x", g.AuthMiddleware(), func(c *gin.Context) { c.Status(http.StatusOK) })
+	get := func(remote, header string) int {
+		req := httptest.NewRequest(http.MethodGet, "/x", nil)
+		req.RemoteAddr = remote
+		req.Header.Set("Authorization", "Bearer "+FakeTokenPrefix+idSDM)
+		if header != "" {
+			req.Header.Set(header, "127.0.0.1")
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w.Code
+	}
+	assert.Equal(t, http.StatusOK, get("[::1]:50000", ""))
+	assert.Equal(t, http.StatusForbidden, get("10.0.0.7:50000", ""))
+	assert.Equal(t, http.StatusForbidden, get("127.0.0.1:50000", "X-Forwarded-For"), "di balik reverse proxy")
+	assert.Equal(t, http.StatusForbidden, get("127.0.0.1:50000", "X-Real-IP"), "di balik reverse proxy")
 }
 
 func TestNewFakeHanyaLocal(t *testing.T) {

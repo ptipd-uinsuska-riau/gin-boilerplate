@@ -26,6 +26,8 @@ var (
 		".",
 	}
 	configDefaults = map[string]interface{}{
+		// Tanpa bawaan ini GIN_BOILERPLATE_ENV diabaikan viper.
+		"env":  "",
 		"port": 8080,
 		// INFO, bukan DEBUG. Bawaan berlaku justru pada pemasangan yang confignya
 		// paling ringkas — biasanya produksi — sedangkan pengembangan lokal

@@ -31,6 +31,7 @@ func TestSSOTConfigValidate(t *testing.T) {
 		{name: "verifyMode asing", env: "prod", mutate: func(c *SSOTConfig) { c.VerifyMode = "lokal" }, wantErr: "ssot.verifyMode"},
 		{name: "local tanpa secretKey", env: "prod", mutate: func(c *SSOTConfig) { c.VerifyMode = VerifyLocal }, wantErr: "ssot.secretKey"},
 		{name: "palsu di local", env: "local", appEnv: "local", mutate: func(c *SSOTConfig) { *c = SSOTConfig{Enabled: true, Palsu: true} }},
+		{name: "palsu tanpa kunci env di config", env: "local", mutate: func(c *SSOTConfig) { c.Palsu = true }, wantErr: "ssot.palsu"},
 		{name: "palsu di prod", env: "prod", mutate: func(c *SSOTConfig) { c.Palsu = true }, wantErr: "ssot.palsu"},
 		{name: "palsu di prod walau SSO mati", env: "prod", mutate: func(c *SSOTConfig) { *c = SSOTConfig{Palsu: true} }, wantErr: "ssot.palsu"},
 		{name: "palsu, berkas config mengaku prod", env: "local", appEnv: "prod", mutate: func(c *SSOTConfig) { c.Palsu = true }, wantErr: "ssot.palsu"},
@@ -94,6 +95,15 @@ func TestSSOTBootGagal(t *testing.T) {
 	t.Run("aktif tanpa konfigurasi", func(t *testing.T) {
 		t.Setenv("GIN_BOILERPLATE_SSOT_ENABLED", "true")
 		assert.True(t, initialise(t, "prod"))
+	})
+	t.Run("palsu tanpa flag di server yang mengaku prod", func(t *testing.T) {
+		t.Setenv("GIN_BOILERPLATE_ENV", "prod")
+		t.Setenv("GIN_BOILERPLATE_SSOT_PALSU", "true")
+		assert.True(t, initialise(t, "local"))
+	})
+	t.Run("palsu hanya dengan flag bawaan", func(t *testing.T) {
+		t.Setenv("GIN_BOILERPLATE_SSOT_PALSU", "true")
+		assert.True(t, initialise(t, "local"))
 	})
 	t.Run("palsu di luar local", func(t *testing.T) {
 		t.Setenv("GIN_BOILERPLATE_SSOT_PALSU", "true")

@@ -47,10 +47,11 @@ func (c SSOTConfig) Audiences() []string {
 }
 
 // Validate memeriksa konfigurasi SSO; boot wajib gagal bila tidak nil.
-// env adalah flag -env; appEnv adalah kunci `env` di berkas config (boleh kosong).
+// env adalah flag -env; appEnv adalah kunci `env` di config atau GIN_BOILERPLATE_ENV.
 func (c SSOTConfig) Validate(env, appEnv string) error {
 	// Diperiksa walau SSO mati: sakelar palsu tidak boleh tertinggal di server.
-	if c.Palsu && (env != "local" || (appEnv != "" && !strings.EqualFold(appEnv, "local"))) {
+	// Keduanya wajib "local": -env bawaannya sudah "local", jadi flag saja bukan bukti.
+	if c.Palsu && (env != "local" || !strings.EqualFold(appEnv, "local")) {
 		return fmt.Errorf("ssot.palsu hanya boleh di env local (-env=%q, env=%q)", env, appEnv)
 	}
 	if !c.Enabled || c.Palsu {
