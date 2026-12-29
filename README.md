@@ -171,6 +171,8 @@ Authorization: Bearer <your-jwt-token>
 
 ### Authentication Endpoints
 
+> Hanya ada bila SSO mati (lihat [Login SSO SDM](#-login-sso-sdm)).
+
 - `POST /api/v1/auth/register` - Register a new user
 - `POST /api/v1/auth/login` - Login user
 - `GET /api/v1/auth/profile` - Get user profile (requires auth)
