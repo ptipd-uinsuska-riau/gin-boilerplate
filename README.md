@@ -6,6 +6,7 @@ A clean, well-structured Go Gin boilerplate with authentication, user management
 
 - **Clean Architecture**: Organized with separation of concerns
 - **Authentication & Authorization**: JWT-based authentication system
+- **Login SSO SDM**: `go-ssot-auth` terpasang, bawaan mati (lihat [Login SSO SDM](#-login-sso-sdm))
 - **User Management**: Complete CRUD operations for users
 - **Database Integration**: PostgreSQL with GORM ORM
 - **Redis Support**: Optional Redis integration for caching
@@ -175,6 +176,105 @@ Authorization: Bearer <your-jwt-token>
 - `GET /api/v1/auth/profile` - Get user profile (requires auth)
 - `PUT /api/v1/auth/profile` - Update user profile (requires auth)
 - `POST /api/v1/auth/change-password` - Change password (requires auth)
+
+## 🏛️ Login SSO SDM
+
+Login memakai akun SDM UIN Suska Riau lewat [`go-ssot-auth`](https://github.com/ptipd-uinsuska-riau/go-ssot-auth). Bawaannya **mati**: rute SSO baru terdaftar bila `ssot.enabled` bernilai true.
+
+> **Aplikasi yang memakai SSO harus membuang login lokal boilerplate** (`modules/auth`, `modules/user`, rute `/api/v1/auth` dan `/api/v1/users`). Keduanya terpisah dari SSO: `/auth/register` terbuka untuk siapa saja, dan akun hasilnya bisa membaca, mengubah, serta menghapus user lain.
+
+### 1. Daftarkan aplikasi di SDM
+
+Dikerjakan oleh pemegang hak kelola di portal SDM (`https://sdm.uin-suska.ac.id`):
+
+1. **Pengaturan → Aplikasi** (`/settings/applications`) → *Tambah Aplikasi*:
+   - **App ID**, mis. `CONTOH-APP`. Nilai yang sama dipakai BE (`ssot.appId`) dan FE.
+   - **Nama Aplikasi**.
+   - **App URL**: origin FE produksi, mis. `https://contoh.uin-suska.ac.id`. SDM mengembalikan pengguna ke `<App URL>/auth/callback`.
+   - **Mode Sesi** dan **Maks Sesi Aktif**. `single` berarti login baru mencabut sesi lama.
+2. **RBAC** (`/rbac/permissions`, `/rbac/roles`, `/rbac/assignments`): buat kode izin aplikasi (contoh di boilerplate: `contohapp.data-lihat`), masukkan ke role, lalu tugaskan ke pegawai.
+
+   **Kode izin SDM berlaku global, bukan per aplikasi.** Selalu beri awalan nama aplikasi: kode yang sama di dua aplikasi membuat pemegang izin di aplikasi satu lolos di aplikasi lainnya.
+3. Minta `secretKey` (kunci JWT SDM) kepada admin SDM **hanya** bila memakai `verifyMode: local`.
+
+### 2. Env backend
+
+| Env | Wajib | Isi |
+|---|---|---|
+| `GIN_BOILERPLATE_SSOT_ENABLED` | ya | `true` |
+| `GIN_BOILERPLATE_SSOT_BASEURL` | ya | `https://be-sdm.uin-suska.ac.id` (di luar local wajib https) |
+| `GIN_BOILERPLATE_SSOT_APPID` | ya | App ID terdaftar |
+| `GIN_BOILERPLATE_SSOT_VERIFYMODE` | tidak | `remote` (bawaan) atau `local` |
+| `GIN_BOILERPLATE_SSOT_SECRETKEY` | hanya `local` | kunci JWT SDM; **bukan** `secretKey` aplikasi ini |
+| `GIN_BOILERPLATE_SSOT_ALLOWEDAUDIENCES` | tidak | dipisah koma; kosong = App ID |
+
+Konfigurasi yang kurang atau salah membuat aplikasi **gagal boot**. Awalan `GIN_BOILERPLATE` diganti di `infrastructure/config/config.go` saat proyek dinamai ulang.
+
+- `remote`: tiap token ditanyakan ke SDM (hasil di-cache 60 detik), jadi token yang dicabut ikut ditolak. `secretKey` boleh kosong, sehingga kunci bersama SDM tidak perlu disebar.
+- `local`: tanda tangan diperiksa di aplikasi. Token yang dicabut tetap diterima di rute tanpa cek izin sampai kedaluwarsa.
+- Cek izin selalu memanggil SDM dan di-cache 60 detik.
+
+### 3. Melindungi rute
+
+Contoh ada di `modules/ssodemo`: `GET /api/v1/sso/me` (cukup login) dan `GET /api/v1/sso/contoh` (perlu izin `contohapp.data-lihat`).
+
+```go
+if hr.Setup.SSO != nil { // nil = SSO mati, rute tidak didaftarkan
+    group := v1.Group("/laporan")
+    group.Use(hr.Setup.SSO.AuthMiddleware())
+    group.GET("", hr.Setup.SSO.RequirePermission("contohapp.laporan-lihat"), handler)
+}
+```
+
+Di handler: `ssotauth.GetUserID(c)` (id_sdm), `GetUserNIP`, `GetUserEmail`, `GetUserUnitID`. Galat dari penjaga berbentuk `{"status":0,"error_code":"…","error_msg":"…"}`.
+
+### 4. Login dari FE
+
+Arahkan peramban ke halaman login SDM:
+
+```
+# Produksi: SDM kembali ke <App URL>/auth/callback
+https://be-sdm.uin-suska.ac.id/authKJNPFj4389h3gniujs/login?callback=CONTOH-APP
+
+# FE lokal: callback loopback literal + app_id + device_id
+https://be-sdm.uin-suska.ac.id/authKJNPFj4389h3gniujs/login?callback=http://127.0.0.1:3000&app_id=CONTOH-APP&device_id=<uuid>
+```
+
+Untuk lokal, host **harus** `127.0.0.1`; SDM produksi menolak `localhost`, dan FE juga harus dibuka lewat `http://127.0.0.1:3000`. Tanpa `app_id`, atau bila `app_id` salah ketik / belum terdaftar, token terbit dengan `aud` = `SDM-APP` dan BE menolaknya (`AUTH_TOKEN_AUDIENCE`).
+
+`app_id` wajib berpasangan dengan `device_id`: UUID acak yang dibuat sekali lalu disimpan (mis. `crypto.randomUUID()` di `localStorage`). Tanpanya SDM memakai sidik NIP + peramban, sehingga login di FE lokal mencabut sesi web produksi Anda untuk aplikasi yang sama, dan sebaliknya.
+
+SDM lalu memanggil `/auth/callback?token=…&refresh_token=…&user=…`. Halaman itu harus segera membuang query dari riwayat:
+
+```js
+// /auth/callback
+const q = new URLSearchParams(window.location.search)
+window.history.replaceState(null, '', window.location.pathname)
+const token = q.get('token')
+if (token) sessionStorage.setItem('token', token)
+
+// panggilan API berikutnya
+fetch('http://127.0.0.1:8080/api/v1/sso/me', { headers: { Authorization: `Bearer ${sessionStorage.getItem('token')}` } })
+```
+
+### 5. Mode palsu (tanpa SDM, hanya env local)
+
+Di `config.local.yaml`: `env: "local"`, `ssot.enabled: true`, dan `ssot.palsu: true`. Token `palsu:<uuid id_sdm>` diterima dengan **semua** izin:
+
+```bash
+curl -H "Authorization: Bearer palsu:01987e74-ada6-7891-a0dd-296ae3bd22d1" http://127.0.0.1:8080/api/v1/sso/contoh
+```
+
+Boot gagal, sekalipun SSO mati, bila `ssot.palsu: true` sementara flag `-env` bukan `local` **atau** kunci `env` (config atau `GIN_BOILERPLATE_ENV`) bukan `local`. Mode ini juga hanya melayani permintaan langsung dari localhost: dari alamat lain, atau lewat reverse proxy yang mengirim `X-Forwarded-For`/`X-Real-IP`, dijawab 403. Proxy di mesin yang sama tanpa header itu tidak terdeteksi.
+
+### 6. Uji handler
+
+`infrastructure/sso/ssotest` memberi penjaga tiruan dengan izin per pengguna:
+
+```go
+guard := ssotest.New(map[string][]string{"id-berizin": {"contohapp.laporan-lihat"}})
+req.Header.Set("Authorization", ssotest.Token("id-berizin"))
+```
 
 ## 👥 User Management
 

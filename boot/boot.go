@@ -9,6 +9,7 @@ import (
 	"gin-boilerplate/infrastructure/log"
 	"gin-boilerplate/infrastructure/middleware"
 	"gin-boilerplate/infrastructure/redis"
+	"gin-boilerplate/infrastructure/sso"
 	"gin-boilerplate/modules/auth"
 	"gin-boilerplate/modules/health"
 	"gin-boilerplate/modules/user"
@@ -23,6 +24,8 @@ type HandlerSetup struct {
 	RateLimiter    *middleware.RateLimiter
 	AuthMiddleware *middleware.AuthMiddleware
 	JWTService     *jwt.JWTService
+	// SSO bernilai nil bila ssot.enabled false
+	SSO sso.Guard
 
 	// Modules
 	HealthHttp health.HttpInterface
@@ -78,6 +81,16 @@ func MakeHandler() HandlerSetup {
 	// Initialize auth middleware
 	authMiddleware := middleware.NewAuthMiddleware(jwtService)
 
+	// Penjaga SSO SDM (nil bila mati)
+	ssoGuard, err := sso.New(config.Conf.SSOT, config.Env, config.Conf.Env)
+	if err != nil {
+		logrus.Fatalf("Failed to initialize SSO: %v", err)
+	}
+
+	if ssoGuard != nil {
+		logrus.Warn("SSO aktif, tetapi login lokal bawaan (/api/v1/auth, /api/v1/users) masih terdaftar dan /auth/register terbuka. Buang di aplikasi ber-SSO.")
+	}
+
 	// Initialize repositories
 	healthRepository := health.NewRepository(db.DbConn)
 	authRepository := auth.NewRepository(db.DbConn)
@@ -100,6 +113,7 @@ func MakeHandler() HandlerSetup {
 		RateLimiter:    rateLimiter,
 		AuthMiddleware: authMiddleware,
 		JWTService:     jwtService,
+		SSO:            ssoGuard,
 
 		// Modules
 		HealthHttp: healthHttp,
