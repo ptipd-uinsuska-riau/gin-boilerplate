@@ -212,7 +212,7 @@ Dikerjakan oleh pemegang hak kelola di portal SDM (`https://sdm.uin-suska.ac.id`
 | `GIN_BOILERPLATE_SSOT_SECRETKEY` | hanya `local` | kunci JWT SDM; **bukan** `secretKey` aplikasi ini |
 | `GIN_BOILERPLATE_SSOT_ALLOWEDAUDIENCES` | tidak | dipisah koma; kosong = App ID |
 
-Konfigurasi yang kurang atau salah membuat aplikasi **gagal boot**. Awalan `GIN_BOILERPLATE` diganti di `infrastructure/config/config.go` saat proyek dinamai ulang.
+Konfigurasi yang kurang atau salah membuat aplikasi **gagal boot**. Awalan `GIN_BOILERPLATE` diganti lewat konstanta `envPrefix` di `infrastructure/config/secret.go` saat proyek dinamai ulang.
 
 - `remote`: tiap token ditanyakan ke SDM (hasil di-cache 60 detik), jadi token yang dicabut ikut ditolak. `secretKey` **biarkan kosong**: tanda tangan token diperiksa SDM lewat validate-token, sehingga kunci bersama SDM tidak perlu disebar. Jangan mengisinya dengan nilai acak atau pengganti: bila terisi, aplikasi ikut memeriksa tanda tangan HS256 dengan nilai itu, dan kunci yang bukan kunci SDM menolak semua token HS256 (`AUTH_TOKEN_INVALID_SIGNATURE`).
 - `local`: tanda tangan diperiksa di aplikasi. Token yang dicabut tetap diterima di rute tanpa cek izin sampai kedaluwarsa.
