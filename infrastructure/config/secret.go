@@ -51,6 +51,12 @@ func validateSecretKey(key, env, appEnv string) error {
 	if env == "local" && (appEnv == "" || strings.EqualFold(appEnv, "local")) {
 		return nil
 	}
+	return weakSecretKey(key)
+}
+
+// weakSecretKey menilai kuncinya saja, tanpa melihat env.
+func weakSecretKey(key string) error {
+	key = strings.TrimSpace(key)
 	if slices.Contains(exampleSecretKeys, key) {
 		return fmt.Errorf("secretKey masih nilai bawaan/contoh; isi %s_SECRETKEY dengan nilai acak", envPrefix)
 	}

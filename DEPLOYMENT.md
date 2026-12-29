@@ -83,6 +83,7 @@ services:
       - "8080:8080"
     environment:
       - GIN_BOILERPLATE_POSTGRES_HOST=postgres
+      - GIN_BOILERPLATE_POSTGRES_USER=gin_user
       - GIN_BOILERPLATE_POSTGRES_PASSWORD=secure_password
       # isi di .env atau shell: openssl rand -base64 48
       - GIN_BOILERPLATE_SECRETKEY=${GIN_BOILERPLATE_SECRETKEY}

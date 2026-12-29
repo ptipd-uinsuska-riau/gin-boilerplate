@@ -42,6 +42,10 @@ var (
 		"rate":                  100,
 		"interval":              "1m",
 		"redis.enableRedis":     false,
+		"redis.host":            "localhost",
+		"redis.port":            6379,
+		"redis.password":        "",
+		"redis.db":              0,
 		// SSO SDM mati sampai dinyalakan. Semua kunci WAJIB punya bawaan di sini:
 		// viper hanya membaca env untuk kunci yang dikenalnya.
 		"ssot.enabled":          false,
@@ -178,6 +182,8 @@ func Initialize() {
 
 	if err := validateSecretKey(Conf.SecretKey, Env, Conf.Env); err != nil {
 		log.Fatalf("Konfigurasi JWT tidak sah: %s", err.Error())
+	} else if weak := weakSecretKey(Conf.SecretKey); weak != nil {
+		log.Warnf("%s. Diizinkan hanya karena env local; server wajib dijalankan dengan -env=prod", weak)
 	}
 	if err := Conf.SSOT.Validate(Env, Conf.Env); err != nil {
 		log.Fatalf("Konfigurasi SSO tidak sah: %s", err.Error())
