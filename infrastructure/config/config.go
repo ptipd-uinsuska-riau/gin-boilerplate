@@ -26,7 +26,7 @@ var (
 		".",
 	}
 	configDefaults = map[string]interface{}{
-		"port":                  8080,
+		"port": 8080,
 		// INFO, bukan DEBUG. Bawaan berlaku justru pada pemasangan yang confignya
 		// paling ringkas — biasanya produksi — sedangkan pengembangan lokal
 		// menyetelnya eksplisit. DEBUG di sini membuat jejak SQL GORM mencatat
@@ -40,6 +40,15 @@ var (
 		"rate":                  100,
 		"interval":              "1m",
 		"redis.enableRedis":     false,
+		// SSO SDM mati sampai dinyalakan. Semua kunci WAJIB punya bawaan di sini:
+		// viper hanya membaca env untuk kunci yang dikenalnya.
+		"ssot.enabled":          false,
+		"ssot.baseUrl":          "",
+		"ssot.appId":            "",
+		"ssot.secretKey":        "",
+		"ssot.verifyMode":       VerifyRemote,
+		"ssot.allowedAudiences": "",
+		"ssot.palsu":            false,
 		"postgres.host":         "localhost",
 		"postgres.port":         5432,
 		"postgres.user":         "postgres",
@@ -87,6 +96,7 @@ type Config struct {
 	AccessTokenExpiryUnit string         `mapstructure:"accessTokenExpiryUnit"`
 	HTTPTimeout           time.Duration  `mapstructure:"httpTimeout"`
 	Security              SecurityConfig `mapstructure:"security"`
+	SSOT                  SSOTConfig     `mapstructure:"ssot"`
 }
 
 type PostgresConfig struct {
@@ -161,6 +171,10 @@ func Initialize() {
 	err := v.Unmarshal(&Conf)
 	if err != nil {
 		log.Fatalf("Error unmarshalling configuration: %s", err.Error())
+	}
+
+	if err := Conf.SSOT.Validate(Env, Conf.Env); err != nil {
+		log.Fatalf("Konfigurasi SSO tidak sah: %s", err.Error())
 	}
 
 	log.Infof("Configuration loaded for environment: %s", Conf.Env)

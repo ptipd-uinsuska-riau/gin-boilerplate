@@ -1,0 +1,86 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"strings"
+)
+
+// Mode verifikasi token SSO.
+const (
+	// VerifyRemote: tiap token juga ditanyakan ke SDM (di-cache 60 detik), sehingga
+	// token yang dicabut ikut ditolak.
+	VerifyRemote = "remote"
+	// VerifyLocal: tanda tangan diperiksa di sini saja; pencabutan token tidak terlihat
+	// pada rute yang tidak memeriksa izin.
+	VerifyLocal = "local"
+)
+
+// SSOTConfig mengatur login SSO SDM (pustaka go-ssot-auth). Bawaannya MATI.
+type SSOTConfig struct {
+	Enabled bool   `mapstructure:"enabled"`
+	BaseURL string `mapstructure:"baseUrl"`
+	AppID   string `mapstructure:"appId"`
+	// SecretKey adalah kunci penandatangan JWT SDM, BUKAN secretKey aplikasi ini.
+	SecretKey  string `mapstructure:"secretKey"`
+	VerifyMode string `mapstructure:"verifyMode"`
+	// AllowedAudiences: klaim aud yang diterima, dipisah koma. Kosong = AppID.
+	AllowedAudiences string `mapstructure:"allowedAudiences"`
+	// Palsu: penjaga pengembangan tanpa SDM. HANYA env local.
+	Palsu bool `mapstructure:"palsu"`
+}
+
+// Audiences mengembalikan daftar aud yang diterima.
+func (c SSOTConfig) Audiences() []string {
+	var out []string
+	for _, a := range strings.Split(c.AllowedAudiences, ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			out = append(out, a)
+		}
+	}
+	if len(out) == 0 {
+		out = []string{strings.TrimSpace(c.AppID)}
+	}
+	return out
+}
+
+// Validate memeriksa konfigurasi SSO; boot wajib gagal bila tidak nil.
+// env adalah flag -env; appEnv adalah kunci `env` di berkas config (boleh kosong).
+func (c SSOTConfig) Validate(env, appEnv string) error {
+	// Diperiksa walau SSO mati: sakelar palsu tidak boleh tertinggal di server.
+	if c.Palsu && (env != "local" || (appEnv != "" && !strings.EqualFold(appEnv, "local"))) {
+		return fmt.Errorf("ssot.palsu hanya boleh di env local (-env=%q, env=%q)", env, appEnv)
+	}
+	if !c.Enabled || c.Palsu {
+		return nil
+	}
+
+	var errs []error
+	u, err := url.Parse(strings.TrimSpace(c.BaseURL))
+	switch {
+	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
+		errs = append(errs, errors.New("ssot.baseUrl wajib berbentuk https://host"))
+	case u.Scheme == "http" && env != "local" && !isLoopback(u.Hostname()):
+		errs = append(errs, errors.New("ssot.baseUrl wajib https di luar env local: token pengguna dikirim ke sana"))
+	}
+	if strings.TrimSpace(c.AppID) == "" {
+		errs = append(errs, errors.New("ssot.appId wajib diisi"))
+	}
+	switch c.VerifyMode {
+	case VerifyRemote:
+	case VerifyLocal:
+		if strings.TrimSpace(c.SecretKey) == "" {
+			errs = append(errs, errors.New("ssot.secretKey wajib diisi pada verifyMode local"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("ssot.verifyMode harus %q atau %q", VerifyRemote, VerifyLocal))
+	}
+	return errors.Join(errs...)
+}
+
+func isLoopback(host string) bool {
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
