@@ -134,13 +134,12 @@ func (hr *HandlerRouter) RouterWithMiddleware() *gin.Engine {
 	healthGroup := v1.Group("/health")
 	hr.Setup.HealthHttp.GroupHealth(healthGroup)
 
-	// Authentication routes
-	authGroup := v1.Group("/auth")
-	hr.Setup.AuthHttp.GroupAuth(authGroup)
-
-	// User management routes
-	userGroup := v1.Group("/users")
-	hr.Setup.UserHttp.GroupUser(userGroup)
+	// Login lokal dan manajemen user hanya ada bila SSO mati. /users ikut dimatikan:
+	// penjaganya JWT lokal, dan /auth/register terbuka untuk siapa saja.
+	if hr.Setup.SSO == nil {
+		hr.Setup.AuthHttp.GroupAuth(v1.Group("/auth"))
+		hr.Setup.UserHttp.GroupUser(v1.Group("/users"))
+	}
 
 	// Contoh rute terlindung SSO SDM; tidak didaftarkan bila SSO mati
 	if hr.Setup.SSO != nil {

@@ -57,6 +57,6 @@ ssot:
   palsu: false
   baseUrl: "https://be-sdm.uin-suska.ac.id"
   appId: ""
-  secretKey: ""          # wajib hanya pada verifyMode local
+  secretKey: ""          # biarkan kosong pada remote; jangan isi nilai acak
   verifyMode: "remote"   # remote | local
   allowedAudiences: ""   # dipisah koma; kosong = appId

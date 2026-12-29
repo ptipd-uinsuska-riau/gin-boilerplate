@@ -88,7 +88,7 @@ func MakeHandler() HandlerSetup {
 	}
 
 	if ssoGuard != nil {
-		logrus.Warn("SSO aktif, tetapi login lokal bawaan (/api/v1/auth, /api/v1/users) masih terdaftar dan /auth/register terbuka. Buang di aplikasi ber-SSO.")
+		logrus.Info("SSO aktif: login lokal bawaan (/api/v1/auth, /api/v1/users) tidak didaftarkan.")
 	}
 
 	// Initialize repositories
