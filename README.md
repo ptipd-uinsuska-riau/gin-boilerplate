@@ -215,7 +215,7 @@ Dikerjakan oleh pemegang hak kelola di portal SDM (`https://sdm.uin-suska.ac.id`
 Konfigurasi yang kurang atau salah membuat aplikasi **gagal boot**. Awalan `GIN_BOILERPLATE` diganti lewat konstanta `envPrefix` di `infrastructure/config/secret.go` saat proyek dinamai ulang.
 
 - `sdm` (bawaan): tanda tangan, kedaluwarsa, dan pencabutan sesi dinilai SDM lewat `GET /v1/auth/validate-token` (hasil di-cache 60 detik). Aplikasi tidak memegang kunci SDM. SDM menolak = 401, SDM tak terjangkau = 503.
-- `remote`: tanda tangan diperiksa di aplikasi (JWKS, atau `secretKey`), lalu token juga ditanyakan ke SDM. Bila `secretKey` diisi, nilainya wajib kunci asli SDM: nilai lain menolak semua token HS256 (`AUTH_TOKEN_INVALID_SIGNATURE`).
+- `remote`: tanda tangan diperiksa di aplikasi (EdDSA lewat JWKS; HS256 hanya bila `secretKey` diisi), lalu token juga ditanyakan ke SDM. Bila `secretKey` diisi, nilainya wajib kunci asli SDM: nilai lain menolak semua token HS256 (`AUTH_TOKEN_INVALID_SIGNATURE`).
 - `local`: tanda tangan diperiksa di aplikasi. Token yang dicabut tetap diterima di rute tanpa cek izin sampai kedaluwarsa.
 - Cek izin selalu memanggil SDM dan di-cache 60 detik.
 - Jangan memakai `RequireRole`/`CheckRole` pustaka: SDM tidak mengirim `has_role`, jadi selalu menolak. Pakai izin.

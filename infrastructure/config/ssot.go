@@ -13,7 +13,7 @@ const (
 	// VerifySDM (bawaan): SDM yang menilai token (tanda tangan, kedaluwarsa,
 	// pencabutan; di-cache 60 detik). Aplikasi tidak memegang kunci SDM.
 	VerifySDM = "sdm"
-	// VerifyRemote: tanda tangan diperiksa di sini, lalu token juga ditanyakan ke SDM.
+	// VerifyRemote: EdDSA (dan HS256 bila secretKey diisi) diperiksa di sini, lalu token juga ditanyakan ke SDM.
 	VerifyRemote = "remote"
 	// VerifyLocal: tanda tangan diperiksa di sini saja; pencabutan token tidak terlihat
 	// pada rute yang tidak memeriksa izin.
