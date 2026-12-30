@@ -199,24 +199,26 @@ Dikerjakan oleh pemegang hak kelola di portal SDM (`https://sdm.uin-suska.ac.id`
 2. **RBAC** (`/rbac/permissions`, `/rbac/roles`, `/rbac/assignments`): buat kode izin aplikasi (contoh di boilerplate: `contohapp.data-lihat`), masukkan ke role, lalu tugaskan ke pegawai.
 
    **Kode izin SDM berlaku global, bukan per aplikasi.** Selalu beri awalan nama aplikasi: kode yang sama di dua aplikasi membuat pemegang izin di aplikasi satu lolos di aplikasi lainnya.
-3. Minta `secretKey` (kunci JWT SDM) kepada admin SDM **hanya** bila memakai `verifyMode: local`.
+3. Kunci JWT SDM (`secretKey`) **tidak diperlukan**. Minta kepada admin SDM hanya bila memakai `verifyMode: local`.
 
 ### 2. Env backend
 
 | Env | Wajib | Isi |
 |---|---|---|
 | `GIN_BOILERPLATE_SSOT_ENABLED` | ya | `true` |
-| `GIN_BOILERPLATE_SSOT_BASEURL` | ya | `https://be-sdm.uin-suska.ac.id` (di luar local wajib https) |
+| `GIN_BOILERPLATE_SSOT_BASEURL` | ya | `https://be-sdm.uin-suska.ac.id` (wajib https; http hanya untuk loopback) |
 | `GIN_BOILERPLATE_SSOT_APPID` | ya | App ID terdaftar |
-| `GIN_BOILERPLATE_SSOT_VERIFYMODE` | tidak | `remote` (bawaan) atau `local` |
-| `GIN_BOILERPLATE_SSOT_SECRETKEY` | hanya `local` | kunci JWT SDM; **bukan** `secretKey` aplikasi ini |
+| `GIN_BOILERPLATE_SSOT_VERIFYMODE` | tidak | `sdm` (bawaan), `remote`, atau `local` |
+| `GIN_BOILERPLATE_SSOT_SECRETKEY` | hanya `local` | kunci JWT SDM; **bukan** `secretKey` aplikasi ini. Diabaikan pada `sdm` |
 | `GIN_BOILERPLATE_SSOT_ALLOWEDAUDIENCES` | tidak | dipisah koma; kosong = App ID |
 
 Konfigurasi yang kurang atau salah membuat aplikasi **gagal boot**. Awalan `GIN_BOILERPLATE` diganti lewat konstanta `envPrefix` di `infrastructure/config/secret.go` saat proyek dinamai ulang.
 
-- `remote`: tiap token ditanyakan ke SDM (hasil di-cache 60 detik), jadi token yang dicabut ikut ditolak. `secretKey` **biarkan kosong**: tanda tangan token diperiksa SDM lewat validate-token, sehingga kunci bersama SDM tidak perlu disebar. Jangan mengisinya dengan nilai acak atau pengganti: bila terisi, aplikasi ikut memeriksa tanda tangan HS256 dengan nilai itu, dan kunci yang bukan kunci SDM menolak semua token HS256 (`AUTH_TOKEN_INVALID_SIGNATURE`).
+- `sdm` (bawaan): tanda tangan, kedaluwarsa, dan pencabutan sesi dinilai SDM lewat `GET /v1/auth/validate-token` (hasil di-cache 60 detik). Aplikasi tidak memegang kunci SDM. SDM menolak = 401, SDM tak terjangkau = 503.
+- `remote`: tanda tangan diperiksa di aplikasi (EdDSA lewat JWKS; HS256 hanya bila `secretKey` diisi), lalu token juga ditanyakan ke SDM. Bila `secretKey` diisi, nilainya wajib kunci asli SDM: nilai lain menolak semua token HS256 (`AUTH_TOKEN_INVALID_SIGNATURE`).
 - `local`: tanda tangan diperiksa di aplikasi. Token yang dicabut tetap diterima di rute tanpa cek izin sampai kedaluwarsa.
 - Cek izin selalu memanggil SDM dan di-cache 60 detik.
+- Jangan memakai `RequireRole`/`CheckRole` pustaka: SDM tidak mengirim `has_role`, jadi selalu menolak. Pakai izin.
 
 ### 3. Melindungi rute
 
@@ -275,7 +277,7 @@ Boot gagal, sekalipun SSO mati, bila `ssot.palsu: true` sementara flag `-env` bu
 
 ### 6. Uji handler
 
-`infrastructure/sso/ssotest` memberi penjaga tiruan dengan izin per pengguna:
+`infrastructure/sso/ssotest` memberi penjaga tiruan dengan izin per pengguna (untuk menguji jalur SDM sungguhan, pakai server SDM palsu dari paket `go-ssot-auth/ssottest`, contoh di `infrastructure/sso/sso_test.go`):
 
 ```go
 guard := ssotest.New(map[string][]string{"id-berizin": {"contohapp.laporan-lihat"}})

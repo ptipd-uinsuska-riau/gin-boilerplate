@@ -6,6 +6,7 @@
 package sso
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -40,11 +41,15 @@ func New(c config.SSOTConfig, env, appEnv string) (Guard, error) {
 	}
 
 	base := strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
-	mode := ssotauth.VerifyRemote
-	if c.VerifyMode == config.VerifyLocal {
+	// config.Validate sudah menolak nilai lain.
+	mode := ssotauth.VerifySDM
+	switch c.VerifyMode {
+	case config.VerifyRemote:
+		mode = ssotauth.VerifyRemote
+	case config.VerifyLocal:
 		mode = ssotauth.VerifyLocal
 	}
-	return ssotauth.New(ssotauth.Config{
+	cfg := ssotauth.Config{
 		BaseURL:    base,
 		SecretKey:  strings.TrimSpace(c.SecretKey),
 		AppID:      strings.TrimSpace(c.AppID),
@@ -55,7 +60,11 @@ func New(c config.SSOTConfig, env, appEnv string) (Guard, error) {
 		AllowedAudiences:   c.Audiences(),
 		ValidateCacheTTL:   time.Minute,
 		PermissionCacheTTL: time.Minute,
-	}), nil
+	}
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("sso: %w", err)
+	}
+	return ssotauth.New(cfg), nil
 }
 
 // SetIdentity memasang identitas di context dengan kunci yang sama seperti

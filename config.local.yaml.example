@@ -50,7 +50,7 @@ accessTokenExpiryUnit: "hour"
 httpTimeout: "30s"
 
 # Login SSO SDM (lihat README, bagian "Login SSO SDM"). Bawaan mati.
-# Di server isi lewat env GIN_BOILERPLATE_SSOT_*; jangan commit secretKey.
+# Di server isi lewat env GIN_BOILERPLATE_SSOT_*.
 ssot:
   enabled: false
   # Penjaga pengembangan tanpa SDM: "Authorization: Bearer palsu:<uuid id_sdm>"
@@ -58,6 +58,6 @@ ssot:
   palsu: false
   baseUrl: "https://be-sdm.uin-suska.ac.id"
   appId: ""
-  secretKey: ""          # biarkan kosong pada remote; jangan isi nilai acak
-  verifyMode: "remote"   # remote | local
+  verifyMode: "sdm"      # sdm (bawaan, tanpa kunci) | remote | local
+  secretKey: ""          # hanya remote/local; diabaikan pada sdm. Jangan commit
   allowedAudiences: ""   # dipisah koma; kosong = appId

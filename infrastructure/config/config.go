@@ -52,7 +52,7 @@ var (
 		"ssot.baseUrl":          "",
 		"ssot.appId":            "",
 		"ssot.secretKey":        "",
-		"ssot.verifyMode":       VerifyRemote,
+		"ssot.verifyMode":       VerifySDM,
 		"ssot.allowedAudiences": "",
 		"ssot.palsu":            false,
 		"postgres.host":         "localhost",
