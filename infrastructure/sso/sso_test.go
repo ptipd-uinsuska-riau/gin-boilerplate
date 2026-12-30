@@ -1,56 +1,24 @@
 package sso
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"gin-boilerplate/infrastructure/config"
 
 	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt/v5"
 	ssotauth "github.com/ptipd-uinsuska-riau/go-ssot-auth"
+	sdmtiruan "github.com/ptipd-uinsuska-riau/go-ssot-auth/ssottest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 const idSDM = "01987e74-ada6-7891-a0dd-296ae3bd22d1"
 
-// sdmTiruan meniru dua endpoint SDM yang dipanggil pustaka.
-func sdmTiruan(t *testing.T, revoked bool) *httptest.Server {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/v1/auth/validate-token":
-			if revoked {
-				w.WriteHeader(http.StatusUnauthorized)
-				return
-			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"status": 1, "id_sdm": idSDM})
-		case "/permission/check-permission":
-			var req struct {
-				AppID      string `json:"app_id"`
-				Permission string `json:"permission"`
-			}
-			_ = json.NewDecoder(r.Body).Decode(&req)
-			ok := req.AppID == "CONTOH-APP" && req.Permission == "contohapp.data-lihat"
-			_ = json.NewEncoder(w).Encode(map[string]any{"status": 1, "data": map[string]any{"has_permission": ok}})
-		default:
-			w.WriteHeader(http.StatusNotFound)
-		}
-	}))
-	t.Cleanup(srv.Close)
-	return srv
-}
-
-func token(t *testing.T, aud string) string {
-	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"id_sdm": idSDM, "session_id": "sess-uji", "token_type": "access",
-		"aud": aud, "exp": time.Now().Add(time.Hour).Unix(),
-	}).SignedString([]byte("rahasia-uji"))
-	require.NoError(t, err)
-	return "Bearer " + s
+// pengguna mengembalikan pemegang satu izin dengan token untuk audiens aud.
+func pengguna(aud string) sdmtiruan.User {
+	return sdmtiruan.User{IDSDM: idSDM, Audience: []string{aud}, Permissions: []string{"contohapp.data-lihat"}}
 }
 
 func call(g Guard, permission, header string) *httptest.ResponseRecorder {
@@ -70,9 +38,9 @@ func call(g Guard, permission, header string) *httptest.ResponseRecorder {
 	return w
 }
 
-func realGuard(t *testing.T, mode, secret string, revoked bool) Guard {
+func realGuard(t *testing.T, sdm *sdmtiruan.Server, mode, secret string) Guard {
 	g, err := New(config.SSOTConfig{
-		Enabled: true, BaseURL: sdmTiruan(t, revoked).URL + "/", AppID: "CONTOH-APP",
+		Enabled: true, BaseURL: sdm.URL + "/", AppID: "CONTOH-APP",
 		SecretKey: secret, VerifyMode: mode,
 	}, "test", "")
 	require.NoError(t, err)
@@ -94,28 +62,49 @@ func TestNewMenolakConfigTidakSah(t *testing.T) {
 }
 
 func TestGuardSSOT(t *testing.T) {
-	g := realGuard(t, config.VerifyRemote, "rahasia-uji", false)
-	w := call(g, "contohapp.data-lihat", token(t, "CONTOH-APP"))
-	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, idSDM, w.Body.String())
+	sdm := sdmtiruan.New(t)
+	// Bawaan sdm tidak memakai kunci; remote tanpa kunci juga bertanya ke SDM.
+	for _, mode := range []string{config.VerifySDM, config.VerifyRemote} {
+		t.Run(mode, func(t *testing.T) {
+			g := realGuard(t, sdm, mode, "")
+			bearer := func(u sdmtiruan.User) string { return "Bearer " + sdm.Login(u) }
 
-	assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", "").Code)
-	assert.Equal(t, http.StatusForbidden, call(g, "contohapp.data-hapus", token(t, "CONTOH-APP")).Code)
-	assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", token(t, "SDM-APP")).Code, "audiens aplikasi lain")
-	assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", "Bearer palsu:"+idSDM).Code, "token palsu di guard asli")
+			w := call(g, "contohapp.data-lihat", bearer(pengguna("CONTOH-APP")))
+			assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+			assert.Equal(t, idSDM, w.Body.String())
+
+			assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", "").Code)
+			assert.Equal(t, http.StatusForbidden, call(g, "contohapp.data-hapus", bearer(pengguna("CONTOH-APP"))).Code)
+			assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", bearer(pengguna("SDM-APP"))).Code, "audiens aplikasi lain")
+			assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", "Bearer palsu:"+idSDM).Code, "token palsu di guard asli")
+
+			dicabut := sdm.Login(pengguna("CONTOH-APP"))
+			sdm.Revoke(dicabut)
+			assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", "Bearer "+dicabut).Code, "token dicabut")
+		})
+	}
 }
 
-func TestGuardSSOTTokenDicabut(t *testing.T) {
-	g := realGuard(t, config.VerifyRemote, "rahasia-uji", true)
-	assert.Equal(t, http.StatusUnauthorized, call(g, "contohapp.data-lihat", token(t, "CONTOH-APP")).Code)
+func TestGuardSDMTandaTanganKaranganDanGangguan(t *testing.T) {
+	sdm := sdmtiruan.New(t)
+	g := realGuard(t, sdm, config.VerifySDM, "")
+	assert.Equal(t, http.StatusUnauthorized,
+		call(g, "contohapp.data-lihat", "Bearer "+sdm.Forge(pengguna("CONTOH-APP"))).Code)
+
+	token := sdm.Login(pengguna("CONTOH-APP"))
+	sdm.SetStatus(http.StatusBadGateway)
+	assert.Equal(t, http.StatusServiceUnavailable, call(g, "contohapp.data-lihat", "Bearer "+token).Code)
 }
 
 func TestGuardSSOTLocalTanpaValidateToken(t *testing.T) {
-	// Mode local tidak memanggil validate-token, jadi pencabutan tidak terlihat di sana.
-	g := realGuard(t, config.VerifyLocal, "rahasia-uji", true)
-	assert.Equal(t, http.StatusOK, call(g, "contohapp.data-lihat", token(t, "CONTOH-APP")).Code)
-	salah := realGuard(t, config.VerifyLocal, "kunci-lain", false)
-	assert.Equal(t, http.StatusUnauthorized, call(salah, "contohapp.data-lihat", token(t, "CONTOH-APP")).Code)
+	// Mode local tidak memanggil validate-token, jadi pencabutan tidak terlihat di rute tanpa cek izin.
+	sdm := sdmtiruan.New(t)
+	token := sdm.Login(pengguna("CONTOH-APP"))
+	g := realGuard(t, sdm, config.VerifyLocal, sdm.SecretKey())
+	assert.Equal(t, http.StatusOK, call(g, "contohapp.data-lihat", "Bearer "+token).Code)
+	assert.Zero(t, sdm.Calls("/v1/auth/validate-token"))
+	salah := realGuard(t, sdm, config.VerifyLocal, "kunci-lain")
+	assert.Equal(t, http.StatusUnauthorized, call(salah, "contohapp.data-lihat", "Bearer "+token).Code)
 }
 
 func TestGuardPalsu(t *testing.T) {

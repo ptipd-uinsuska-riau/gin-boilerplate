@@ -9,7 +9,7 @@ import (
 )
 
 func validSSOT() SSOTConfig {
-	return SSOTConfig{Enabled: true, BaseURL: "https://sso.example", AppID: "CONTOH-APP", VerifyMode: VerifyRemote}
+	return SSOTConfig{Enabled: true, BaseURL: "https://sso.example", AppID: "CONTOH-APP", VerifyMode: VerifySDM}
 }
 
 func TestSSOTConfigValidate(t *testing.T) {
@@ -21,11 +21,13 @@ func TestSSOTConfigValidate(t *testing.T) {
 		wantErr string
 	}{
 		{name: "mati tanpa isian", env: "prod", mutate: func(c *SSOTConfig) { *c = SSOTConfig{} }},
-		{name: "remote tanpa secretKey", env: "prod", mutate: func(*SSOTConfig) {}},
+		{name: "sdm tanpa secretKey", env: "prod", mutate: func(*SSOTConfig) {}},
+		{name: "remote tanpa secretKey", env: "prod", mutate: func(c *SSOTConfig) { c.VerifyMode = VerifyRemote }},
 		{name: "baseUrl kosong", env: "prod", mutate: func(c *SSOTConfig) { c.BaseURL = "" }, wantErr: "ssot.baseUrl"},
 		{name: "baseUrl tanpa skema", env: "prod", mutate: func(c *SSOTConfig) { c.BaseURL = "sso.example" }, wantErr: "ssot.baseUrl"},
 		{name: "http di luar local", env: "prod", mutate: func(c *SSOTConfig) { c.BaseURL = "http://sso.example" }, wantErr: "https"},
-		{name: "http di local", env: "local", mutate: func(c *SSOTConfig) { c.BaseURL = "http://sso.example" }},
+		{name: "http di local", env: "local", mutate: func(c *SSOTConfig) { c.BaseURL = "http://sso.example" }, wantErr: "https"},
+		{name: "http localhost", env: "local", mutate: func(c *SSOTConfig) { c.BaseURL = "http://localhost:9" }},
 		{name: "http loopback", env: "test", mutate: func(c *SSOTConfig) { c.BaseURL = "http://127.0.0.1:9" }},
 		{name: "appId kosong", env: "prod", mutate: func(c *SSOTConfig) { c.AppID = " " }, wantErr: "ssot.appId"},
 		{name: "verifyMode asing", env: "prod", mutate: func(c *SSOTConfig) { c.VerifyMode = "lokal" }, wantErr: "ssot.verifyMode"},
@@ -81,7 +83,7 @@ func TestSSOTBawaanMati(t *testing.T) {
 	require.False(t, initialise(t, "prod"))
 	assert.False(t, Conf.SSOT.Enabled)
 	assert.False(t, Conf.SSOT.Palsu)
-	assert.Equal(t, VerifyRemote, Conf.SSOT.VerifyMode)
+	assert.Equal(t, VerifySDM, Conf.SSOT.VerifyMode)
 }
 
 func TestSSOTDariEnv(t *testing.T) {
